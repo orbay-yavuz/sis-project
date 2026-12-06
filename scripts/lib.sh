@@ -31,3 +31,16 @@ require_env() {
     [[ -n "${!var:-}" ]] || die "Required variable '${var}' is missing in .env"
   done
 }
+
+# --- Docker --------------------------------------------------------------
+require_docker() {
+  command -v docker > /dev/null 2>&1 || die "docker is not installed"
+  docker info > /dev/null 2>&1 || die "Cannot connect to the Docker daemon (is it running? are you in the docker group?)"
+}
+
+network_exists()    { docker network inspect "$1" > /dev/null 2>&1; }
+volume_exists()     { docker volume inspect "$1" > /dev/null 2>&1; }
+container_exists()  { docker container inspect "$1" > /dev/null 2>&1; }
+container_running() {
+  [[ "$(docker container inspect --format '{{.State.Running}}' "$1" 2> /dev/null)" == "true" ]]
+}
