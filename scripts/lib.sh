@@ -3,7 +3,9 @@
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly PROJECT_ROOT
+readonly ENV_FILE="${PROJECT_ROOT}/.env"
 
+# --- Logging -------------------------------------------------------------
 log_info()  { printf '[INFO]  %s\n' "$*"; }
 log_warn()  { printf '[WARN]  %s\n' "$*" >&2; }
 log_error() { printf '[ERROR] %s\n' "$*" >&2; }
@@ -13,11 +15,19 @@ die() {
   exit 1
 }
 
+# --- Configuration -------------------------------------------------------
 load_env() {
-  local env_file="${PROJECT_ROOT}/.env"
-  [[ -f "${env_file}" ]] || die ".env not found. Copy .env.example to .env and edit it."
+  [[ -f "${ENV_FILE}" ]] || die ".env not found. Run: cp .env.example .env"
   set -a
   # shellcheck source=/dev/null
-  source "${env_file}"
+  source "${ENV_FILE}"
   set +a
+}
+
+# Fails if any of the given variable names is unset or empty.
+require_env() {
+  local var
+  for var in "$@"; do
+    [[ -n "${!var:-}" ]] || die "Required variable '${var}' is missing in .env"
+  done
 }
