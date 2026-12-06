@@ -32,6 +32,43 @@ ensure_volume() {
   fi
 }
 
+start_db() {
+  if container_running "${DB_CONTAINER}"; then
+    log_info "Database container '${DB_CONTAINER}' is already running"
+  elif container_exists "${DB_CONTAINER}"; then
+    docker start "${DB_CONTAINER}" > /dev/null
+    log_info "Database container '${DB_CONTAINER}' restarted"
+  else
+    # postgres 18+ stores data under /var/lib/postgresql/<version>/docker,
+    # so the volume is mounted at /var/lib/postgresql (not .../data).
+    docker run -d \
+      --name "${DB_CONTAINER}" \
+      --network "${NETWORK_NAME}" \
+      --env-file "${ENV_FILE}" \
+      -v "${VOLUME_NAME}:/var/lib/postgresql" \
+      -v "${PROJECT_ROOT}/sql:/docker-entrypoint-initdb.d:ro" \
+      "${DB_IMAGE}" > /dev/null
+    log_info "Database container '${DB_CONTAINER}' created"
+  fi
+}
+
+wait_for_db() {
+  local timeout="${DB_WAIT_TIMEOUT:-60}"
+  local elapsed=0
+  log_info "Waiting for PostgreSQL to accept connections (timeout ${timeout}s)..."
+  # -h 127.0.0.1 forces a TCP check: during first-time init the image runs a
+  # temporary server on the unix socket only, which must not count as ready.
+  until docker exec "${DB_CONTAINER}" \
+      pg_isready -h 127.0.0.1 -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" > /dev/null 2>&1; do
+    if (( elapsed >= timeout )); then
+      die "PostgreSQL was not ready after ${timeout}s (check: docker logs ${DB_CONTAINER})"
+    fi
+    sleep 1
+    elapsed=$(( elapsed + 1 ))
+  done
+  log_info "PostgreSQL is ready (${elapsed}s)"
+}
+
 main() {
   log_info "Starting SIS environment..."
   load_env
@@ -41,7 +78,8 @@ main() {
 
   ensure_network
   ensure_volume
-  # TODO(#7): start PostgreSQL container and wait with pg_isready
+  start_db
+  wait_for_db
   # TODO(#8): build application image
   log_info "SIS environment is ready."
 }
