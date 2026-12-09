@@ -1,0 +1,12 @@
+# Keep the build context small and never ship secrets
+.git
+.github
+build
+cmake-build-*
+.env
+logs
+*.log
+scripts
+sql
+docs
+*.md

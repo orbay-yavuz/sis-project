@@ -69,19 +69,34 @@ wait_for_db() {
   log_info "PostgreSQL is ready (${elapsed}s)"
 }
 
+build_app_image() {
+  log_info "Building application image '${APP_IMAGE}:${APP_TAG}' (first build may take a few minutes)..."
+  docker build --quiet -t "${APP_IMAGE}:${APP_TAG}" "${PROJECT_ROOT}" > /dev/null
+  log_info "Application image is up to date"
+}
+
+run_app_check() {
+  local version
+  version="$(docker run --rm --network "${NETWORK_NAME}" --env-file "${ENV_FILE}" \
+    "${APP_IMAGE}:${APP_TAG}" --version)"
+  log_info "Application container works on '${NETWORK_NAME}': ${version}"
+}
+
 main() {
   log_info "Starting SIS environment..."
   load_env
   require_env POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
-              DB_IMAGE DB_CONTAINER NETWORK_NAME VOLUME_NAME
+              DB_IMAGE DB_CONTAINER NETWORK_NAME VOLUME_NAME \
+              APP_IMAGE APP_TAG
   require_docker
 
   ensure_network
   ensure_volume
   start_db
   wait_for_db
-  # TODO(#8): build application image
-  log_info "SIS environment is ready."
+  build_app_image
+  run_app_check
+  log_info "SIS environment is ready. Try: ./sis list"
 }
 
 main "$@"
