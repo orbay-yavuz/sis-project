@@ -10,7 +10,8 @@ void printUsage() {
               << "  sis add    --id <id> --name <name> --surname <surname> --dept <dept> --email <email>\n"
               << "  sis list\n"
               << "  sis update --id <id> [--name ..] [--surname ..] [--dept ..] [--email ..]\n"
-              << "  sis delete --id <id>\n";
+              << "  sis delete --id <id>\n"
+              << "  sis help | --version\n";
 }
 }  // namespace
 
@@ -20,6 +21,14 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     const std::string command = argv[1];
+    if (command == "help" || command == "--help" || command == "-h") {
+        printUsage();
+        return 0;
+    }
+    if (command == "--version" || command == "version") {
+        std::cout << "sis " << sis::kVersion << "\n";
+        return 0;
+    }
     std::cerr << "Command '" << command << "' is not implemented yet.\n";
     return 1;
 }
