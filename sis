@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# sis - run the SIS command-line app inside a short-lived application container.
+# Usage: ./sis <command> [options]   (see ./sis help)
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib.sh
+source "${SCRIPT_DIR}/scripts/lib.sh"
+
+load_env
+require_env NETWORK_NAME DB_CONTAINER APP_IMAGE APP_TAG
+require_docker
+
+container_running "${DB_CONTAINER}" \
+  || die "Database container '${DB_CONTAINER}' is not running. Run ./scripts/start.sh first."
+
+# --rm: the container is removed as soon as the command finishes.
+# --network: joins the private network so it can reach the database by name.
+exec docker run --rm \
+  --network "${NETWORK_NAME}" \
+  --env-file "${ENV_FILE}" \
+  "${APP_IMAGE}:${APP_TAG}" "$@"
