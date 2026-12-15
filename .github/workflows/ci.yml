@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  shellcheck:
+    name: ShellCheck + no Docker Compose
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run shellcheck
+        run: shellcheck scripts/*.sh sis
+
+      - name: Ensure Docker Compose is not used
+        run: |
+          if ls docker-compose.y*ml compose.y*ml 2> /dev/null; then
+            echo "Docker Compose files are not allowed in this project"
+            exit 1
+          fi
+
+  build-and-test:
+    name: Build and test (C++ + PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:latest
+        env:
+          POSTGRES_USER: sis_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: sis
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U sis_user -d sis"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      POSTGRES_USER: sis_user
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_DB: sis
+      SIS_REQUIRE_DB: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config libpqxx-dev libpq-dev libgtest-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DSIS_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Run unit and integration tests
+        working-directory: build
+        run: ctest --output-on-failure
+
+  docker:
+    name: Docker image builds and runs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build application image
+        run: docker build -t sis-project-app:ci .
+
+      - name: Smoke test
+        run: docker run --rm sis-project-app:ci --version
