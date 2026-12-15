@@ -7,6 +7,5 @@ cmake-build-*
 logs
 *.log
 scripts
-sql
 docs
 *.md
