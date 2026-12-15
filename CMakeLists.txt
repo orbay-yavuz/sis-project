@@ -10,7 +10,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PQXX REQUIRED IMPORTED_TARGET libpqxx)
 
+# Core library: everything except main(), so tests can link against it
+add_library(sis_core
+    src/database.cpp
+    src/logger.cpp
+    src/validator.cpp
+)
+target_include_directories(sis_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(sis_core PUBLIC PkgConfig::PQXX)
+target_compile_options(sis_core PRIVATE -Wall -Wextra -Wpedantic)
+
 add_executable(sis src/main.cpp)
-target_include_directories(sis PRIVATE ${CMAKE_SOURCE_DIR}/include)
-target_link_libraries(sis PRIVATE PkgConfig::PQXX)
+target_link_libraries(sis PRIVATE sis_core)
 target_compile_options(sis PRIVATE -Wall -Wextra -Wpedantic)
