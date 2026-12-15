@@ -12,6 +12,7 @@ pkg_check_modules(PQXX REQUIRED IMPORTED_TARGET libpqxx)
 
 # Core library: everything except main(), so tests can link against it
 add_library(sis_core
+    src/cli.cpp
     src/database.cpp
     src/logger.cpp
     src/validator.cpp

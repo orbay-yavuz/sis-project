@@ -14,9 +14,16 @@ require_docker
 container_running "${DB_CONTAINER}" \
   || die "Database container '${DB_CONTAINER}' is not running. Run ./scripts/start.sh first."
 
+# Logs are written to ./logs/sis.log on the host.
+mkdir -p "${PROJECT_ROOT}/logs"
+
 # --rm: the container is removed as soon as the command finishes.
 # --network: joins the private network so it can reach the database by name.
+# --user: run as the host user so the log file stays writable for you.
 exec docker run --rm \
   --network "${NETWORK_NAME}" \
   --env-file "${ENV_FILE}" \
+  --user "$(id -u):$(id -g)" \
+  -v "${PROJECT_ROOT}/logs:/logs" \
+  -e SIS_LOG_FILE=/logs/sis.log \
   "${APP_IMAGE}:${APP_TAG}" "$@"
