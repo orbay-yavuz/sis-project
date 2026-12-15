@@ -14,6 +14,22 @@ COPY src ./src
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build -j"$(nproc)"
 
+# ---------- Optional stage: tests (docker build --target test) ----------
+# Not part of the runtime image; used by scripts/test.sh.
+FROM build AS test
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgtest-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY tests ./tests
+COPY sql ./sql
+RUN cmake -S . -B build-tests -DSIS_BUILD_TESTS=ON \
+ && cmake --build build-tests -j"$(nproc)"
+
+WORKDIR /src/build-tests
+CMD ["ctest", "--output-on-failure"]
+
 # ---------- Stage 2: runtime ----------
 FROM ubuntu:24.04 AS runtime
 
